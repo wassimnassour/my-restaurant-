@@ -31,6 +31,7 @@ test("two screens, holds, member payment, recovery and queue", async ({
   const count = before.board.length;
   for (let name of ["A", "B"]) {
     await p.getByText("Eau", { exact: true }).first().click();
+    await p.getByRole("button", { name: /Ajouter au panier/ }).click();
     await click("Garder");
     await p.getByLabel("Nom du panier").fill(name);
     await click("Mettre en attente");
@@ -48,7 +49,9 @@ test("two screens, holds, member payment, recovery and queue", async ({
   }
   expect((await api()).board.length).toBe(count);
   await p.getByText("Tacos poulet").first().click();
+  await p.getByRole("button", { name: /Ajouter au panier/ }).click();
   await p.getByText("Eau", { exact: true }).first().click();
+  await p.getByRole("button", { name: /Ajouter au panier/ }).click();
   await click("Associer un membre");
   await p.getByPlaceholder("Code ou téléphone").fill("S000");
   await click("Rechercher");
@@ -108,6 +111,7 @@ test("two screens, holds, member payment, recovery and queue", async ({
     ).toBe(403);
   for (let i = 0; i < 2; i++) {
     await p.getByText("Eau", { exact: true }).first().click();
+    await p.getByRole("button", { name: /Ajouter au panier/ }).click();
     await click("Encaisser");
     await click("Exact");
     await click("Valider espèces");
@@ -125,6 +129,7 @@ test("owner screens and offline cart", async ({ page }) => {
   await page.getByLabel("Mot de passe").fill("Demo-patron1");
   await page.getByText("Continuer").click();
   await page.getByText("Tacos poulet").first().click();
+  await page.getByRole("button", { name: /Ajouter au panier/ }).click();
   await page.context().setOffline(true);
   await expect(page.getByText(/Serveur déconnecté/)).toBeVisible();
   await expect(page.getByText("Encaisser")).toBeDisabled();
@@ -143,4 +148,62 @@ test("owner screens and offline cart", async ({ page }) => {
     await page.locator("aside").getByText(label, { exact: true }).click();
     await expect(page.locator("main h1").first()).toContainText(label);
   }
+});
+test("photo checkout, multiple extras, separate configurations and editing", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  await p.getByLabel("Identifiant").fill("caisse");
+  await p.getByLabel("Mot de passe").fill("Demo-caisse1");
+  await p.getByText("Continuer").click();
+  const taco = p.getByRole("button", { name: /Tacos poulet/ }).first();
+  await taco.waitFor();
+  const api = async () => await (await p.request.get("/api")).json();
+  expect((await api()).demo).toBe(true);
+  if (await p.getByText("Ouvrir la caisse").isVisible()) {
+    await p.getByLabel(/Fond/).fill("200");
+    await p.getByRole("button", { name: "Ouvrir" }).click();
+  }
+  await taco.click();
+  const d = p.getByRole("dialog");
+  await expect(d.getByRole("checkbox")).toHaveCount(3);
+  for (const name of ["Fromage", "Extra sauce", "Extra frites"])
+    await d.getByRole("checkbox", { name }).check();
+  await d.getByRole("button", { name: "Augmenter la quantité" }).click();
+  await expect(d.getByText("78,00 DH")).toBeInViewport();
+  await expect
+    .poll(() =>
+      d
+        .locator("img")
+        .evaluateAll(
+          (images) => images.filter((img: any) => img.naturalWidth > 0).length,
+        ),
+    )
+    .toBe(4);
+  await p.screenshot({ path: "test-results/options.png" });
+  await d.getByLabel("Note cuisine").fill("Sauce à part");
+  await d.getByText("Ajouter au panier").click();
+  await taco.click();
+  await expect(d.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await d.getByText("Ajouter au panier").click();
+  await expect(p.getByRole("heading", { name: "108,00 DH" })).toBeVisible();
+  await p
+    .getByRole("button", { name: "Modifier Tacos poulet" })
+    .first()
+    .click();
+  await expect(d.getByLabel("Note cuisine")).toHaveValue("Sauce à part");
+  await d.getByRole("checkbox", { name: "Extra sauce" }).uncheck();
+  await d.getByText("Enregistrer").click();
+  await expect(p.getByRole("heading", { name: "104,00 DH" })).toBeVisible();
+  await p.setViewportSize({ width: 1366, height: 850 });
+  await p.screenshot({ path: "test-results/menu.png" });
+  await p.getByText("Encaisser").click();
+  await expect(p.getByText("À payer 104,00 DH")).toBeVisible();
+  await p.getByText("Exact", { exact: true }).click();
+  await p.getByText("Valider espèces").click();
+  await expect(p.getByText("Bon cuisine")).toBeVisible();
+  const q = (await api()).board.at(-1);
+  expect(q.lines[0].options).toEqual(["Fromage", "Extra frites"]);
+  expect(q.lines[1].options).toEqual([]);
+  expect(q.lines[0].note).toBe("Sauce à part");
 });

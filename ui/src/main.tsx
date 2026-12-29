@@ -1,3 +1,5 @@
+import { MenuGrid, foodImage } from "./MenuGrid";
+import { Customize } from "./Customize";
 import { QRCodeSVG } from "qrcode.react";
 import { Catalog, Stock } from "./Management";
 import React, { useState, useEffect } from "react";
@@ -7,16 +9,12 @@ import {
   ChefHat,
   ReceiptText,
   LogOut,
-  Search,
   Plus,
   Minus,
   X,
   Pause,
-  Play,
   Menu,
   Utensils,
-  GlassWater,
-  Sandwich,
   Package,
   Wallet,
   Users,
@@ -100,8 +98,6 @@ function App() {
     [page, go] = useState("cash"),
     [modal, show] = useState<any>(null),
     [cart, update] = useState<Data>(blank),
-    [search, find] = useState(""),
-    [category, select] = useState("Tous"),
     [received, receive] = useState(""),
     [paper, print] = useState<any>(),
     [filter, filterBy] = useState<Data>({}),
@@ -278,17 +274,10 @@ function App() {
         .filter((l) => l.qty > 0),
     });
   }
-  function add(p) {
-    if (p.groups?.some((g) => !g.paused && g.min > 0)) {
-      save({ ...cart, lines: [...cart.lines, { id: p.id, qty: 1 }] });
-      show({ line: cart.lines.length });
-      return;
-    }
-    const i = cart.lines.findIndex(
-      (l) => l.id === p.id && !l.note && !l.options?.length,
-    );
-    if (i >= 0) change(i, { qty: cart.lines[i].qty + 1 });
-    else save({ ...cart, lines: [...cart.lines, { id: p.id, qty: 1 }] });
+  function configure(next) {
+    if (modal.index != null) change(modal.index, next);
+    else save({ ...cart, lines: [...cart.lines, next] });
+    show(null);
   }
   const product = (l) => menu.find((p) => p.id === l.id),
     cost = (l) =>
@@ -303,15 +292,14 @@ function App() {
   function cash() {
     return (
       <div className="grid lg:grid-cols-[1fr_355px] xl:grid-cols-[1fr_400px] gap-5">
-        <section className="space-y-4">
-          <div className="between">
-            <h1>Caisse</h1>
-            <button onClick={() => show({ held: true })}>
-              <Play size={18} />
-              En attente · {s.carts.length}
-            </button>
-          </div>
-          {!s.shift && (
+        <MenuGrid
+          menu={menu}
+          cart={cart}
+          onSelect={(p) => show({ configure: p.id })}
+          onHold={() => show({ held: true })}
+          cartsCount={s.carts.length}
+          shift={s.shift}
+          openShift={
             <article>
               <h2>Ouvrir la caisse</h2>
               {form(
@@ -326,75 +314,16 @@ function App() {
                 </>,
               )}
             </article>
-          )}
-          <div className="relative">
-            <Search className="absolute top-3 left-3 text-gray-500" />
-            <input
-              className="pl-12"
-              placeholder="Rechercher un produit"
-              value={search}
-              onChange={(e) => find(e.target.value)}
-            />
-          </div>
-          <div className="row">
-            {Array.from(
-              new Set<string>(["Tous", ...menu.map((p) => p.category)]),
-            ).map((c) => (
-              <button
-                key={c}
-                className={category === c ? "dark" : ""}
-                onClick={() => select(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 xl:grid-cols-3 gap-3">
-            {menu
-              .filter(
-                (p) =>
-                  (category === "Tous" || p.category === category) &&
-                  p.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .map((p) => {
-                const Icon =
-                  p.id === "water"
-                    ? GlassWater
-                    : p.id === "burger"
-                      ? Sandwich
-                      : Utensils;
-                return (
-                  <button
-                    key={p.id}
-                    disabled={p.paused || p.left === 0}
-                    onClick={() => add(p)}
-                    className="block text-left p-4 rounded-2xl shadow-xs"
-                  >
-                    <span className="between mb-5">
-                      <span className="p-3 rounded-xl bg-lime-100">
-                        <Icon size={30} />
-                      </span>
-                      <small>
-                        {p.paused
-                          ? "En pause"
-                          : p.left != null
-                            ? p.left + " dispo"
-                            : p.category}
-                      </small>
-                    </span>
-                    <strong className="text-lg">{p.name}</strong>
-                    <span className="between mt-2">
-                      {money(p.price)}
-                      <Plus className="bg-brand rounded-full p-1" size={32} />
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
-        </section>
+          }
+        />
         <article className="flex flex-col lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)] xl:h-[calc(100dvh-3rem)]">
           <div className="between">
-            <h2>Commande</h2>
+            <h2>
+              Commande{" "}
+              <span className="text-sm rounded-full px-2 py-1 bg-lime-100">
+                {cart.lines.reduce((n, l) => n + l.qty, 0)}
+              </span>
+            </h2>
             <button
               disabled={!cart.lines.length}
               onClick={() => show({ hold: true })}
@@ -421,48 +350,88 @@ function App() {
               onChange={(e) => save({ ...cart, table: e.target.value })}
             />
           )}
-          <div className="flex-1 overflow-auto">
+          <div className="flex-1 overflow-auto min-h-0">
             {!cart.lines.length && (
               <div className="text-center py-10 text-gray-500">
                 <ShoppingBasket className="mx-auto mb-3" size={36} />
                 Touchez un produit pour commencer
               </div>
             )}
-            {cart.lines.map((l, i) => (
-              <div className="py-2 border-b border-gray-200" key={i}>
-                <div className="between">
-                  <b>{product(l)?.name || "Retiré"}</b>
-                  {money(cost(l))}
+            {cart.lines.map((l, i) => {
+              const item = product(l),
+                photo = item && foodImage(item);
+              return (
+                <div
+                  key={i}
+                  className="border-b border-stone-200 py-3 space-y-2"
+                >
+                  <button
+                    disabled={!item}
+                    onClick={() => show({ configure: l.id, index: i })}
+                    aria-label={"Modifier " + (item?.name || "Retiré")}
+                    className="w-full items-start justify-start text-left p-0 border-none gap-3"
+                  >
+                    {photo && (
+                      <img
+                        src={photo}
+                        alt=""
+                        className="size-14 rounded-xl object-cover"
+                      />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex justify-between gap-1 font-bold">
+                        <span>{item?.name || "Retiré"}</span>
+                        <span className="whitespace-nowrap">
+                          {money(cost(l))}
+                        </span>
+                      </span>
+                      {l.options?.length > 0 && (
+                        <span className="block text-sm text-stone-600">
+                          {l.options.join(" · ")}
+                        </span>
+                      )}
+                      {l.note && (
+                        <span className="block text-sm text-amber-900 break-words">
+                          {l.note}
+                        </span>
+                      )}
+                      <span className="text-xs font-bold text-green-800 underline underline-offset-2">
+                        Modifier
+                      </span>
+                    </span>
+                  </button>
+                  <div className="between">
+                    <div className="flex items-center bg-stone-100 rounded-full">
+                      <button
+                        className="rounded-full size-12 border-none bg-transparent"
+                        aria-label="Moins"
+                        onClick={() => change(i, { qty: l.qty - 1 })}
+                      >
+                        <Minus size={18} />
+                      </button>
+                      <b className="min-w-7 text-center">{l.qty}</b>
+                      <button
+                        className="rounded-full size-12 border-none bg-transparent"
+                        aria-label="Plus"
+                        disabled={
+                          !item || l.qty >= Math.min(99, item.left ?? 99)
+                        }
+                        onClick={() => change(i, { qty: l.qty + 1 })}
+                      >
+                        <Plus size={18} />
+                      </button>
+                    </div>
+                    <button
+                      aria-label="Retirer"
+                      className="size-12 border-none rounded-full bg-stone-50"
+                      onClick={() => change(i, { qty: 0 })}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
                 </div>
-                <div className="between mt-1">
-                  <button
-                    aria-label="Moins"
-                    onClick={() => change(i, { qty: l.qty - 1 })}
-                  >
-                    <Minus size={18} />
-                  </button>
-                  {l.qty}
-                  <button
-                    aria-label="Plus"
-                    onClick={() => change(i, { qty: l.qty + 1 })}
-                  >
-                    <Plus size={18} />
-                  </button>
-                  <button
-                    className="truncate block flex-1"
-                    onClick={() => show({ line: i })}
-                  >
-                    {l.options?.join(", ") || l.note || "Note / options"}
-                  </button>
-                  <button
-                    aria-label="Retirer"
-                    onClick={() => change(i, { qty: 0 })}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <button onClick={() => show({ loyalty: true })}>
             <Users />
@@ -692,61 +661,6 @@ function App() {
   function dialog(m) {
     const q = m.quote,
       r = m.receipt;
-    if (m.line != null) {
-      const line = cart.lines[m.line],
-        options = m.options || line.options || [];
-      return form(
-        (v) => {
-          if (line.qty > 1 && options.length && !line.options?.length) {
-            let lines = cart.lines.slice();
-            lines[m.line] = { ...line, qty: line.qty - 1 };
-            lines.splice(m.line + 1, 0, { ...line, qty: 1, ...v, options });
-            save({ ...cart, lines });
-          } else change(m.line, { ...v, options });
-          show(null);
-        },
-        <>
-          {product(line)
-            ?.groups?.filter((g) => !g.paused)
-            .map((g) => (
-              <div key={g.name}>
-                <h2>
-                  {g.name} ({g.min}–{g.max})
-                </h2>
-                {g.choices.map((c) => (
-                  <button
-                    type="button"
-                    key={c.name}
-                    disabled={c.paused || c.left === 0}
-                    className={options.includes(c.name) ? "primary" : ""}
-                    onClick={() =>
-                      show({
-                        ...m,
-                        options: options.includes(c.name)
-                          ? options.filter((x) => x !== c.name)
-                          : [...options, c.name],
-                      })
-                    }
-                  >
-                    {c.name} +{money(c.price)}
-                  </button>
-                ))}
-              </div>
-            ))}
-          <Field
-            name="note"
-            label={
-              line.qty > 1
-                ? "Note cuisine · supplément sur une seule portion"
-                : "Note cuisine"
-            }
-            required={false}
-            value={cart.lines[m.line].note}
-          />
-          <button className="primary">Valider</button>
-        </>,
-      );
-    }
     if (m.hold)
       return form(
         (v) => draft(v.name),
@@ -1409,7 +1323,24 @@ function App() {
             )}
             {content()}
           </main>
-          {modal && (
+          {modal?.configure && (
+            <Customize
+              product={
+                menu.find((p) => p.id === modal.configure) || {
+                  id: modal.configure,
+                  name: "Produit retiré",
+                  price: 0,
+                  paused: true,
+                  category: "",
+                }
+              }
+              line={cart.lines[modal.index] || { id: modal.configure, qty: 1 }}
+              editing={modal.index != null}
+              onClose={() => show(null)}
+              onSave={configure}
+            />
+          )}
+          {modal && !modal.configure && (
             <div className="fixed inset-0 z-30 bg-black/50 grid place-items-center p-4">
               <article className="w-[480px] max-w-full max-h-[92dvh] overflow-auto">
                 <div className="between">

@@ -31,7 +31,7 @@ public class App {
   SecurityFilterChain security(HttpSecurity h) throws Exception {
     return h
       .authorizeHttpRequests(a -> a
-        .requestMatchers("/", "/index.html", "/assets/**", "/error", "/api", "/api/setup", "/api/login", "/api/logout").permitAll()
+        .requestMatchers("/", "/index.html", "/assets/**", "/food/**", "/error", "/api", "/api/setup", "/api/login", "/api/logout").permitAll()
         .requestMatchers("/api/**").access((auth,ctx)->{
           var session=ctx.getRequest().getSession(false);
           return new org.springframework.security.authorization.AuthorizationDecision(session!=null && session.getAttribute("login")!=null);

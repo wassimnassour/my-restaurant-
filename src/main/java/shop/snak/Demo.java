@@ -2,7 +2,22 @@ package shop.snak;
 
 import static shop.snak.Store.*;
 
-class Demo {
+import java.util.Map;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.flyway.FlywayConfigurationCustomizer;
+import org.springframework.stereotype.Component;
+
+@Component
+class Demo implements FlywayConfigurationCustomizer {
+
+  @Value("${demo}")
+  boolean enabled;
+
+  @Override
+  public void customize(FluentConfiguration configuration) {
+    configuration.placeholders(Map.of("snakDemo", Boolean.toString(enabled)));
+  }
 
   static void load(Store s) {
     try (var in = Demo.class.getResourceAsStream("/demo.json")) {
