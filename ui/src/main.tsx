@@ -1,3 +1,4 @@
+import {Catalog,Stock} from './Management'
 import React,{useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ShoppingBasket,ChefHat,ReceiptText,LogOut,Search,Plus,Minus,X,Pause,Play,Menu,Utensils,GlassWater,Sandwich,Package,Wallet,Users,ChartColumn,ScrollText,Settings,Printer} from 'lucide-react'
@@ -46,7 +47,7 @@ function App(){
  receive('');show({quote:await post('quote',next)})})}
  function change(i,patch){save({...cart,lines:cart.lines.map((l,j)=>j===i?{...l,...patch}:l).filter(l=>l.qty>0)})}
  function add(p){const i=cart.lines.findIndex(l=>l.id===p.id&&!l.note&&!l.options?.length);if(i>=0)change(i,{qty:cart.lines[i].qty+1});else save({...cart,lines:[...cart.lines,{id:p.id,qty:1}]})}
- const product=l=>menu.find(p=>p.id===l.id),cost=l=>(product(l)?.price||0)*l.qty
+ const product=l=>menu.find(p=>p.id===l.id),cost=l=>((product(l)?.price||0)+(product(l)?.groups||[]).flatMap(g=>g.choices).reduce((a,c)=>a+(l.options?.includes(c.name)?c.price:0),0))*l.qty
  function cash(){return <div className="grid lg:grid-cols-[1fr_355px] xl:grid-cols-[1fr_400px] gap-5">
  <section className="space-y-4">
  <div className="between"><h1>Caisse</h1><button onClick={()=>show({held:true})}><Play size={18}/>En attente · {s.carts.length}</button></div>
@@ -62,7 +63,7 @@ function App(){
  {cart.channel==='Terrasse'&&<input placeholder="N° de table" value={cart.table} onChange={e=>save({...cart,table:e.target.value})}/>}
  <div className="flex-1 overflow-auto">{!cart.lines.length&&<div className="text-center py-10 text-gray-500"><ShoppingBasket className="mx-auto mb-3" size={36}/>Touchez un produit pour commencer</div>}
  {cart.lines.map((l,i)=><div className="py-2 border-b border-gray-200" key={i}><div className="between"><b>{product(l)?.name||'Retiré'}</b>{money(cost(l))}</div>
- <div className="between mt-1"><button aria-label="Moins" onClick={()=>change(i,{qty:l.qty-1})}><Minus size={18}/></button>{l.qty}<button aria-label="Plus" onClick={()=>change(i,{qty:l.qty+1})}><Plus size={18}/></button><button className="truncate block flex-1" onClick={()=>show({line:i})}>{l.note||'Note / options'}</button><button aria-label="Retirer" onClick={()=>change(i,{qty:0})}><X size={18}/></button></div></div>)}</div>
+ <div className="between mt-1"><button aria-label="Moins" onClick={()=>change(i,{qty:l.qty-1})}><Minus size={18}/></button>{l.qty}<button aria-label="Plus" onClick={()=>change(i,{qty:l.qty+1})}><Plus size={18}/></button><button className="truncate block flex-1" onClick={()=>show({line:i})}>{l.options?.join(', ')||l.note||'Note / options'}</button><button aria-label="Retirer" onClick={()=>change(i,{qty:0})}><X size={18}/></button></div></div>)}</div>
  {/* member */}
  <div className="between"><button onClick={()=>{if(confirm('Vider le panier actuel ?'))save(blank())}}>Vider</button><h2>{money(cart.lines.reduce((v,l)=>v+cost(l),0))}</h2></div>
  <button className="primary text-xl min-h-16" disabled={!s.shift||offline||!cart.lines.length||!!pending} onClick={()=>draft()}>Encaisser</button></article></div>}
@@ -80,7 +81,8 @@ function App(){
  function receipt(q,k=false,copy=false){return <div><h2>{q.shop} {ticket(q.num)}</h2>{copy&&<b>DUPLICATA</b>}<p>{date(q.at)} · {q.channel} {q.table}</p>{items(q,k)}{!k&&<><hr/>Remise {money(q.discount)}<h2>Total {money(q.total)}</h2>{q.tender==='cash'?'Espèces':'Carte'} {money(q.received)} · Rendu {money(q.change)}{q.member&&<p>Points +{q.earn} / −{q.spend} · Solde {q.balance}</p>}</>}</div>}
  function output(content){print(content);setTimeout(()=>window.print(),100)}
  function dialog(m){const q=m.quote,r=m.receipt
- if(m.line!=null)return form(v=>{change(m.line,v);show(null)},<><Field name="note" label="Note cuisine" required={false} value={cart.lines[m.line].note}/><button className="primary">Valider</button></>)
+ if(m.line!=null){const line=cart.lines[m.line],options=m.options||line.options||[]
+ return form(v=>{change(m.line,{...v,options});show(null)},<>{product(line)?.groups?.filter(g=>!g.paused).map(g=><div key={g.name}><h2>{g.name} ({g.min}–{g.max})</h2>{g.choices.map(c=><button type="button" key={c.name} disabled={c.paused||c.left===0} className={options.includes(c.name)?'primary':''} onClick={()=>show({...m,options:options.includes(c.name)?options.filter(x=>x!==c.name):[...options,c.name]})}>{c.name} +{money(c.price)}</button>)}</div>)}<Field name="note" label="Note cuisine" required={false} value={cart.lines[m.line].note}/><button className="primary">Valider</button></>)}
  if(m.hold)return form(v=>draft(v.name),<><Field name="name" label="Nom du panier"/><button className="primary">Mettre en attente</button></>)
  if(m.held)return <>{s.carts.map(c=><button key={c.id} onClick={()=>{if(cart.lines.length&&!confirm('Remplacer le panier actuel ?'))return;save(c);show(null);act('quote',c)}}>{c.name} · {c.lines.length} lignes</button>)}</>
  if(q){const pay=tender=>act('pay',{id:q.id,version:q.version,token:q.token,received:cents(received),tender,confirmed:tender==='card'},finish)
@@ -88,12 +90,12 @@ function App(){
  <input type="number" value={received} placeholder="Espèces reçues (DH)" onChange={e=>receive(e.target.value)}/><div className="row">{[20,50,100,200].map(v=><button key={v} onClick={()=>receive(String(v))}>{v}</button>)}<button onClick={()=>receive(String(q.total/100))}>Exact</button></div>
  <h2>À rendre {money(Math.max(0,cents(received)-q.total))}</h2>
  <button className="primary w-full" disabled={offline||cents(received)<q.total} onClick={()=>pay('cash')}>Valider espèces</button><button className="w-full" disabled={offline} onClick={()=>confirm('Débit déjà confirmé sur le terminal ?')&&pay('card')}>Carte · confirmer le débit externe</button></>}
- if(r)return <>{receipt(r,false,!m.original)}<div className="row"><button onClick={()=>output(receipt(r,false,!m.original))}><Printer/>Ticket</button><button onClick={()=>output(receipt(r,true))}>Bon cuisine</button></div>{m.r?<p>Remboursé · {m.r.reason}</p>:owner&&!m.original&&form(v=>act('refund',{id:r.id,...v,confirmed:r.tender==='cash'||confirm('Annulation carte effectuée ?')}),<><Field name="reason" label="Motif du remboursement intégral"/><button>Rembourser</button></>)}</>
+ if(r)return <>{receipt(r,false,!m.original)}<div className="row"><button onClick={()=>output(receipt(r,false,!m.original))}><Printer/>Ticket</button><button onClick={()=>output(receipt(r,true))}>Bon cuisine</button></div>{m.r?<p>Remboursé · {m.r.reason}</p>:owner&&!m.original&&form(v=>act('refund',{id:r.id,reason:v.reason,returns:Object.fromEntries(Object.keys(r.use).map(k=>[k,+v['return_'+k]])),confirmed:r.tender==='cash'||confirm('Annulation carte effectuée ?')}),<><h2>Quantités inutilisées à restituer</h2>{Object.entries<any>(r.use).map(([k,a])=><Field key={k} name={'return_'+k} type="number" label={a.name+' / '+a.qty+' '+a.unit} value={m.w.version?0:a.qty}/>)}<Field name="reason" label="Motif du remboursement intégral"/><button>Rembourser</button></>)}</>
  // dialogs
  }
  const pages=cook?['kitchen']:owner?Object.keys(fr):['cash','kitchen','tickets','members','close']
  function content(){switch(page){case 'cash':return cash();case 'kitchen':return kitchen();case 'tickets':return tickets()
- // pages
+ case 'menu':return <Catalog s={s} act={act}/>;case 'stock':return <Stock s={s} act={act}/>; // pages
  }}
  return <>{offline&&<div className="fixed top-0 w-full bg-red-800 p-4 text-white z-50">Serveur déconnecté · Ventes bloquées · Panier conservé</div>}
  {error&&<button className="fixed z-50 bottom-4 left-4 max-w-sm bg-red-900 text-white" onClick={()=>err('')}>{error}<X/></button>}

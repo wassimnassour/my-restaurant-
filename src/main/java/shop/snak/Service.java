@@ -44,7 +44,7 @@ class Service {
  if(!s.cook()){
  out.set("shop",s.shop);out.put("shift",s.shift);
  out.set("carts",s.rows("select body from drafts where not sold and body->>'name'<>'' order by body->>'name'"));
- // views
+ Catalog.view(s,out,false); // views
  }
  return out;}
  public ObjectNode execute(String actor,String op,ObjectNode b){
@@ -65,6 +65,8 @@ class Service {
  case "quote","pay"->result=Sales.checkout(s,b,op.equals("pay"));
  case "station","handover"->Sales.advance(s,b,op);
  case "refund"->Sales.refund(s,b);
+ case "catalog"->Catalog.save(s,b);
+ case "receive","transfer","ingredient","batch","waste","count","adjustStock"->new Inventory(s,true).command(op,b);
  // commands
  default->throw new Failure(400,"Opération inconnue");}
  if(durable)db.update("insert into commands values(?::uuid,?,?::jsonb,?::jsonb)",str(b,"key"),actor,b.deepCopy().put("_op",op).toString(),result.toString());
