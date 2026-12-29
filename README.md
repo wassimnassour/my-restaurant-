@@ -8,13 +8,14 @@ Use Docker Desktop with Compose v2. Run in the repository root. For a **fresh de
 
 ```sh
 umask 077
+set -C  # avoid overwriting an existing password file
 printf 'DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env.demo
 export COMPOSE_PROJECT_NAME=snakdemo SNAK_DEMO=true
 docker compose --env-file .env.demo up -d --build
 docker compose --env-file .env.demo logs -f app
 ```
 
-Open http://127.0.0.1:18082 after startup. Retain the same env file across restarts. Set COMPOSE_ENV_FILES=.env.demo for subsequent demo commands. Do not reuse the demo database for real service. Demo users and fixtures persist even if the flag is switched off.
+Open http://127.0.0.1:18082 after startup. Retain the same env file across restarts. Set `export COMPOSE_ENV_FILES=.env.demo` for subsequent demo commands. Do not reuse the demo database for real service. Demo users and fixtures persist even if the flag is switched off.
 
 | Demo role | Login | Password |
 |---|---|---|
