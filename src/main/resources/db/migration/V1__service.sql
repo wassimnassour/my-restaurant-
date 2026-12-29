@@ -1,0 +1,13 @@
+create table staff(login text primary key, hash text not null, role text not null check(role in ('OWNER','CASH','COOK')),active boolean default true);
+create table shop(id int primary key, data jsonb not null);
+insert into shop values(1,'{"name":"SNAK","delay":10,"version":0,"menu":[]}');
+create table shifts(id serial primary key, opened timestamptz default now(), floatcash bigint check(floatcash>=0),closed timestamptz,summary jsonb);
+create unique index single_till on shifts((true)) where closed is null;
+create table drafts(id uuid primary key,version int not null,body jsonb not null,sold boolean default false);
+create table orders(id uuid primary key references drafts,day date not null,num int not null,shift int references shifts,created timestamptz default now(),sale jsonb not null,work jsonb not null,unique(day,num));
+create index orders_shift on orders(shift);
+create table refunds(id uuid primary key references orders,shift int references shifts,created timestamptz default now(),body jsonb not null);
+create table commands(key uuid primary key, actor text references staff, request jsonb,result jsonb);
+create table events(seq bigserial primary key,at timestamptz default now(),actor text references staff,action text,target text,shift int references shifts,body jsonb);
+create index event_time on events(at);
+create index event_target on events(target,action);
