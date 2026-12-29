@@ -43,7 +43,7 @@ class Service {
  Sales.board(s,out,from.isEmpty()?today:from,to.isEmpty()?today:to);
  if(!s.cook()){
  out.set("shop",s.shop);out.put("shift",s.shift);
- out.set("carts",s.rows("select body from drafts where not sold and body->>'name'<>'' order by body->>'name'"));
+ out.set("carts",s.rows("select body - 'proof' from drafts where not sold and body->>'name'<>'' order by body->>'name'"));
  Catalog.view(s,out,false); // views
  }
  return out;}
@@ -67,6 +67,7 @@ class Service {
  case "refund"->Sales.refund(s,b);
  case "catalog"->Catalog.save(s,b);
  case "receive","transfer","ingredient","batch","waste","count","adjustStock"->new Inventory(s,true).command(op,b);
+ case "rules","enroll","lookup","adjust"->result=Loyalty.command(s,op,b);
  // commands
  default->throw new Failure(400,"Opération inconnue");}
  if(durable)db.update("insert into commands values(?::uuid,?,?::jsonb,?::jsonb)",str(b,"key"),actor,b.deepCopy().put("_op",op).toString(),result.toString());
