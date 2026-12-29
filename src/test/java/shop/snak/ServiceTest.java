@@ -17,7 +17,7 @@ class ServiceTest {
  pg.start();r.add("spring.datasource.url",pg::getJdbcUrl);r.add("spring.datasource.username",pg::getUsername);r.add("spring.datasource.password",pg::getPassword);}
  @Autowired Service service; @Autowired org.springframework.jdbc.core.JdbcTemplate db;
  @BeforeEach void reset(){
- db.execute("truncate stock,events,commands,refunds,orders,drafts,shifts cascade");
+ db.execute("truncate points,members,stock,events,commands,refunds,orders,drafts,shifts cascade");
  var s=new Store(db,"patron");Demo.load(s);s.saveShop();call("open",obj().put("amount",20000));}
  ObjectNode call(String op,ObjectNode b){if(!b.has("key"))b.put("key",UUID.randomUUID().toString());return service.execute("patron",op,b);}
  ObjectNode basket(String... ids){var d=obj().put("id",UUID.randomUUID().toString()).put("channel","Terrasse").put("version",0);
@@ -57,4 +57,19 @@ class ServiceTest {
  var menu=(ObjectNode)view().get("shop");((ObjectNode)menu.at("/menu/0")).put("price",3100);call("catalog",menu);
  assertThrows(Failure.class,()->call("pay",b));((ObjectNode)menu.at("/menu/0")).put("price",3000);call("catalog",menu.put("version",menu.path("version").asInt()+1).put("key",UUID.randomUUID().toString()));
  assertEquals(6300,call("pay",b).path("total").asInt());assertEquals(29,balance("cheese"));}
+ String member(String code){return str(call("lookup",obj().put("query",code)),"id");}
+ long points(String id){return Loyalty.balance(new Store(db,"patron"),id);}
+ ObjectNode refund(ObjectNode q,boolean full){var b=obj().put("id",str(q,"id")).put("reason","test");var r=b.putObject("returns");if(full)for(var e:q.path("use").properties())r.set(e.getKey(),e.getValue().get("qty"));return b;}
+ @Test void redeem()throws Exception{
+ String id=member("S200");race(quote(basket("taco","water").put("member",id).put("redeem",true)),quote(basket("taco","water").put("member",id).put("redeem",true)));
+ assertEquals(25,points(id));var q=(ObjectNode)view().at("/tickets/0/sale");assertEquals(2500,q.path("total").asInt());var b=refund(q,true);call("refund",b);call("refund",b);assertEquals(200,points(id));assertThrows(Failure.class,()->call("refund",refund(q,true)));}
+ @Test void reversal(){
+ String id=member("S000");
+ for(boolean full:List.of(true,false)){
+ var q=call("pay",quote(basket("taco","water").put("member",id)));assertEquals(35,points(id));
+ assertArrayEquals(new int[]{2850,19,1920,980,49,11},java.util.stream.Stream.of("chicken","wrap","fries","sauce","paper","water").mapToInt(this::balance).toArray());
+ if(!full)call("station",obj().put("id",str(q,"id")).put("version",0).put("station","Chaud"));
+ call("refund",refund(q,full));assertEquals(0,points(id));assertEquals(full?3000:2850,balance("chicken"));}
+ assertEquals(6,db.queryForObject("select count(*) from events where action='loss'",Integer.class));}
+ @Test void phone(){assertEquals("0612345678",Loyalty.normalize("+212 612345678"));}
 }

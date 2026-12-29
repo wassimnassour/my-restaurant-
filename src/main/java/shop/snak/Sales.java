@@ -27,7 +27,7 @@ class Sales {
  lines.add(l);sum=Math.addExact(sum,Math.multiplyExact(count,number(l,"price",0)));
  for(var station:l.path("stations"))work.put(station.asText(),0);}
  q.put("subtotal",sum).put("total",sum).put("discount",0);
- var inventory=new Inventory(s,true);inventory.sale(q,false);
+ Loyalty.quote(s,d,q);var inventory=new Inventory(s,true);inventory.sale(q,false);
  var token=UUID.nameUUIDFromBytes(q.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
  if(!pay)return visible(q.put("token",token),s);
  current(token.equals(str(b,"token")));
@@ -37,7 +37,7 @@ class Sales {
  check(received>=total,"Espèces insuffisantes");q.put("received",received).put("change",received-total).put("tender",tender);
  var day=LocalDate.now(zone);int num=s.db.queryForObject("select coalesce(max(num),0)+1 from orders where day=?",Integer.class,day);
  q.put("num",num).put("at",Instant.now().toString());
- inventory.sale(q,true);
+ inventory.sale(q,true);Loyalty.apply(s,q,false);
  s.db.update("insert into orders(id,day,num,shift,sale,work) values(?::uuid,?,?,?,?::jsonb,?::jsonb)",id,day,num,s.shift,q.toString(),work.toString());
  s.db.update("update drafts set sold=true where id=?::uuid",id);s.event("pay",id,obj().put("total",total).put("tender",tender));return visible(q,s);}
  static ObjectNode visible(ObjectNode q,Store s){if(!s.owner())q.remove(List.of("cost","use"));return q;}
@@ -57,7 +57,7 @@ class Sales {
  var t=s.one("select json_build_object('sale',sale,'work',work) from orders where id=?::uuid and not exists(select from refunds where id=orders.id) for update",id);current(!t.isEmpty());
  var q=t.path("sale");check(!str(q,"tender").equals("card")||b.path("confirmed").asBoolean(),"Confirmez l’annulation carte");
  var r=obj().put("reason",reason).put("total",q.get("total").asInt()).put("tender",str(q,"tender"));
- new Inventory(s,true).reverse(q,b,r);
+ Loyalty.apply(s,q,true);new Inventory(s,true).reverse(q,b,r);
  s.db.update("insert into refunds(id,shift,body) values(?::uuid,?,?::jsonb)",id,s.shift,r.toString());
  s.db.update("update orders set work=work||'{\"cancel\":true}'::jsonb where id=?::uuid and not jsonb_exists(work,'done')",id);s.event("refund",id,r);}
  static void board(Store s,ObjectNode out,String from,String to){

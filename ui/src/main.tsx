@@ -1,3 +1,4 @@
+import {QRCodeSVG} from 'qrcode.react'
 import {Catalog,Stock} from './Management'
 import React,{useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -64,7 +65,7 @@ function App(){
  <div className="flex-1 overflow-auto">{!cart.lines.length&&<div className="text-center py-10 text-gray-500"><ShoppingBasket className="mx-auto mb-3" size={36}/>Touchez un produit pour commencer</div>}
  {cart.lines.map((l,i)=><div className="py-2 border-b border-gray-200" key={i}><div className="between"><b>{product(l)?.name||'Retiré'}</b>{money(cost(l))}</div>
  <div className="between mt-1"><button aria-label="Moins" onClick={()=>change(i,{qty:l.qty-1})}><Minus size={18}/></button>{l.qty}<button aria-label="Plus" onClick={()=>change(i,{qty:l.qty+1})}><Plus size={18}/></button><button className="truncate block flex-1" onClick={()=>show({line:i})}>{l.options?.join(', ')||l.note||'Note / options'}</button><button aria-label="Retirer" onClick={()=>change(i,{qty:0})}><X size={18}/></button></div></div>)}</div>
- {/* member */}
+ <button onClick={()=>show({loyalty:true})}><Users/>{cart.member?cart.label+(cart.redeem?' · Récompense':''):'Associer un membre'}</button>
  <div className="between"><button onClick={()=>{if(confirm('Vider le panier actuel ?'))save(blank())}}>Vider</button><h2>{money(cart.lines.reduce((v,l)=>v+cost(l),0))}</h2></div>
  <button className="primary text-xl min-h-16" disabled={!s.shift||offline||!cart.lines.length||!!pending} onClick={()=>draft()}>Encaisser</button></article></div>}
  function items(q,kitchen=false,station=''){return q.lines.filter(l=>!station||l.stations.includes(station)).map((l,i)=><div key={i} className="my-2"><div className="between"><strong>{l.qty} × {l.name}</strong>{!kitchen&&money(l.qty*l.price)}</div>{l.options?.join(', ')} {l.parts?.join(', ')}{l.note&&<div className="warn font-bold">{l.note}</div>}</div>)}
@@ -91,11 +92,25 @@ function App(){
  <h2>À rendre {money(Math.max(0,cents(received)-q.total))}</h2>
  <button className="primary w-full" disabled={offline||cents(received)<q.total} onClick={()=>pay('cash')}>Valider espèces</button><button className="w-full" disabled={offline} onClick={()=>confirm('Débit déjà confirmé sur le terminal ?')&&pay('card')}>Carte · confirmer le débit externe</button></>}
  if(r)return <>{receipt(r,false,!m.original)}<div className="row"><button onClick={()=>output(receipt(r,false,!m.original))}><Printer/>Ticket</button><button onClick={()=>output(receipt(r,true))}>Bon cuisine</button></div>{m.r?<p>Remboursé · {m.r.reason}</p>:owner&&!m.original&&form(v=>act('refund',{id:r.id,reason:v.reason,returns:Object.fromEntries(Object.keys(r.use).map(k=>[k,+v['return_'+k]])),confirmed:r.tender==='cash'||confirm('Annulation carte effectuée ?')}),<><h2>Quantités inutilisées à restituer</h2>{Object.entries<any>(r.use).map(([k,a])=><Field key={k} name={'return_'+k} type="number" label={a.name+' / '+a.qty+' '+a.unit} value={m.w.version?0:a.qty}/>)}<Field name="reason" label="Motif du remboursement intégral"/><button>Rembourser</button></>)}</>
+ if(m.loyalty)return members()
+ if(m.person){let a=m.person
+ function link(redeem){save({...cart,member:a.id,proof:a.code,redeem,label:a.name||a.code||'Membre'});show(null);go('cash')}
+ return <><h2>{a.name} {a.phone} · {a.balance} pts</h2>
+ {a.code&&<><p>{a.code}</p><button onClick={()=>output(<><h2>{shop.name}</h2><QRCodeSVG value={a.code}/>{a.code}</>)}>Imprimer carte QR</button></>}
+ <div className="row"><button className="primary" onClick={()=>link(false)}>Associer au panier</button><button disabled={!a.code||a.balance<shop.threshold} onClick={()=>link(true)}>Utiliser {shop.threshold} pts</button></div>
+ {!a.code&&<small>Scannez la carte pour utiliser des points.</small>}
+ {owner&&form(v=>act('adjust',{...v,id:a.id,delta:+v.delta}),<><Field name="delta" type="number" label="Correction (+/−)"/><Field name="reason" label="Motif"/><button>Corriger</button></>)}
+ {a.ledger.map(l=><p key={l.seq}>{date(l.at)} · {l.kind} · {l.delta} pts · {l.reason}</p>)}</>}
  // dialogs
  }
  const pages=cook?['kitchen']:owner?Object.keys(fr):['cash','kitchen','tickets','members','close']
+ function members(){const display=person=>show({person});return <div className="space-y-3 max-w-xl"><h2>Fidélité</h2>
+ {cart.member&&<button onClick={()=>{save({...cart,member:'',redeem:false,proof:''});show(null)}}>Retirer le membre</button>}
+ {form(v=>act('lookup',v,display),<><input name="query" required autoFocus placeholder="Code ou téléphone"/><button className="dark">Rechercher</button></>)}
+ <article><h2>Inscription</h2>{form(v=>act('enroll',{...v,consent:true},display),<><Field name="name" required={false} label="Nom facultatif"/><Field name="phone" required={false} label="Téléphone facultatif"/><label className="row"><input className="w-6" type="checkbox" required/>Accord du client</label><button className="primary">Inscrire</button></>)}</article>
+ {owner&&!modal&&<article><h2>Récompense</h2>{form(v=>act('rules',{version:shop.version,rate:+v.rate,threshold:+v.threshold,discount:cents(v.discount),minimum:cents(v.minimum)}),<>{['rate','threshold','discount','minimum'].map((k,i)=><Field name={k} key={k} type="number" label={['Points par DH','Seuil en points','Remise (DH)','Minimum (DH)'][i]} value={shop[k]/(i>1?100:1)}/>)}<button>Enregistrer</button></>)}</article>}</div>}
  function content(){switch(page){case 'cash':return cash();case 'kitchen':return kitchen();case 'tickets':return tickets()
- case 'menu':return <Catalog s={s} act={act}/>;case 'stock':return <Stock s={s} act={act}/>; // pages
+ case 'menu':return <Catalog s={s} act={act}/>;case 'stock':return <Stock s={s} act={act}/>; case 'members':return members(); // pages
  }}
  return <>{offline&&<div className="fixed top-0 w-full bg-red-800 p-4 text-white z-50">Serveur déconnecté · Ventes bloquées · Panier conservé</div>}
  {error&&<button className="fixed z-50 bottom-4 left-4 max-w-sm bg-red-900 text-white" onClick={()=>err('')}>{error}<X/></button>}
