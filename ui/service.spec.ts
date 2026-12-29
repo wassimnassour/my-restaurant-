@@ -1,0 +1,146 @@
+import { test, expect } from "@playwright/test";
+test("two screens, holds, member payment, recovery and queue", async ({
+  page: p,
+  browser,
+  baseURL,
+}) => {
+  const chef = await browser.newPage({ baseURL });
+  const click = (name, page = p) =>
+    page
+      .getByRole("button", { name, exact: true })
+      .first()
+      .click({ timeout: 6000 });
+  async function login(page, user, pass) {
+    await page.goto("/");
+    await page.getByLabel("Identifiant").fill(user);
+    await page.getByLabel("Mot de passe").fill(pass);
+    await click("Continuer", page);
+  }
+  await login(chef, "chef", "Demo-cuisine1");
+  await login(p, "caisse", "Demo-caisse1");
+  await expect(
+    p.getByRole("heading", { name: "Caisse", exact: true }),
+  ).toBeVisible();
+  if (await p.getByText("Ouvrir la caisse").isVisible()) {
+    await p.getByLabel(/Fond/).fill("200");
+    await click("Ouvrir");
+  }
+  const api = async (page = p) => await (await page.request.get("/api")).json();
+  const before = await api();
+  expect(before.demo).toBe(true);
+  const count = before.board.length;
+  for (let name of ["A", "B"]) {
+    await p.getByText("Eau", { exact: true }).first().click();
+    await click("Garder");
+    await p.getByLabel("Nom du panier").fill(name);
+    await click("Mettre en attente");
+    await expect(p.getByLabel("Nom du panier")).toHaveCount(0);
+  }
+  await p.reload();
+  for (let name of ["A", "B"]) {
+    await p.getByText(/En attente ·/).click();
+    await p
+      .getByText(name + " · 1 lignes")
+      .first()
+      .click();
+    p.once("dialog", (d) => d.accept());
+    await click("Vider");
+  }
+  expect((await api()).board.length).toBe(count);
+  await p.getByText("Tacos poulet").first().click();
+  await p.getByText("Eau", { exact: true }).first().click();
+  await click("Associer un membre");
+  await p.getByPlaceholder("Code ou téléphone").fill("S000");
+  await click("Rechercher");
+  await click("Associer au panier");
+  await expect(p.getByRole("heading", { name: "35,00 DH" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Encaisser" })).toBeInViewport({
+    ratio: 1,
+  });
+  await p.screenshot({ path: "test-results/checkout.png" });
+  await click("Encaisser");
+  await click("50");
+  await expect(p.getByText("À rendre 15,00 DH")).toBeVisible();
+  await p.route(
+    "**/api/pay",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await p.getByText("Valider espèces").dblclick();
+  await expect(chef.locator("article")).toHaveCount(count + 1, {
+    timeout: 3000,
+  });
+  await p.reload();
+  await p.getByText(/Vérifier l’opération/).click();
+  await expect(p.getByText(/Points \+35/)).toBeVisible();
+  await p.evaluate(() => {
+    window.print = () => {};
+  });
+  await click("Ticket");
+  await p.emulateMedia({ media: "print" });
+  await expect(p.locator("#paper")).toContainText("35,00 DH");
+  await p.pdf({ path: "test-results/ticket.pdf", preferCSSPageSize: true });
+  await p.emulateMedia({ media: "screen" });
+  await click("Fermer");
+  await click("Tickets");
+  await p.locator("main button").first().click();
+  await click("Ticket");
+  await expect(p.locator("#paper")).toContainText("DUPLICATA");
+  await click("Bon cuisine");
+  await expect(p.locator("#paper")).not.toContainText("DH");
+  await click("Fermer");
+  await p.locator("aside button").filter({ hasText: "Caisse" }).first().click();
+  expect((await api()).board.length).toBe(count + 1);
+  const data = await api(chef);
+  expect(data.tickets).toBeUndefined();
+  expect(JSON.stringify(data.board)).not.toMatch(/price|member|phone|total/);
+  for (let op of ["refund", "lookup", "reports"])
+    expect(
+      (
+        await chef.request.post("/api/" + op, {
+          headers: { "X-CSRF-TOKEN": data.csrf },
+          data: {},
+        })
+      ).status(),
+    ).toBe(403);
+  for (let i = 0; i < 2; i++) {
+    await p.getByText("Eau", { exact: true }).first().click();
+    await click("Encaisser");
+    await click("Exact");
+    await click("Valider espèces");
+    await expect(p.getByText("Bon cuisine")).toBeVisible();
+    await click("Fermer");
+  }
+  await expect(chef.locator("article")).toHaveCount(count + 3, {
+    timeout: 3000,
+  });
+  await chef.close();
+});
+test("owner screens and offline cart", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Identifiant").fill("patron");
+  await page.getByLabel("Mot de passe").fill("Demo-patron1");
+  await page.getByText("Continuer").click();
+  await page.getByText("Tacos poulet").first().click();
+  await page.context().setOffline(true);
+  await expect(page.getByText(/Serveur déconnecté/)).toBeVisible();
+  await expect(page.getByText("Encaisser")).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(page.getByText(/Serveur déconnecté/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "30,00 DH" })).toBeVisible();
+  for (const label of [
+    "Carte",
+    "Stock",
+    "Rapports",
+    "Journal",
+    "Équipe",
+    "Clôture",
+  ]) {
+    await page.locator("aside").getByText(label, { exact: true }).click();
+    await expect(page.locator("main h1").first()).toContainText(label);
+  }
+});

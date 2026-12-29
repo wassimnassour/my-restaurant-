@@ -6,7 +6,7 @@
   "scripts": {
     "test": "playwright test",
     "build": "tsc --noEmit && vite build",
-    "lint": "tsc --noEmit && prettier --check src"
+    "lint": "tsc --noEmit && eslint src && prettier --check src"
   },
   "keywords": [],
   "author": "",
@@ -14,7 +14,7 @@
   "type": "module",
   "dependencies": {
     "@playwright/test": "1.61.1",
-    "@tailwindcss/vite": "4.1.13",
+    "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
     "lucide-react": "0.544.0",
@@ -22,8 +22,13 @@
     "qrcode.react": "4.2.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "tailwindcss": "4.1.13",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vite": "8.4.0"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "prettier-plugin-java": "2.12.0",
+    "typescript-eslint": "8.79.0"
   }
 }

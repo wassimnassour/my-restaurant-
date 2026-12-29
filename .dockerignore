@@ -1,0 +1,8 @@
+.git
+.env
+ui/node_modules
+ui/test-results
+target
+src/main/resources/static
+*.dump
+.env.*
