@@ -65,3 +65,9 @@ Use Java 21, Node 24, Docker and the Maven wrapper. On Docker Desktop with a per
 ```
 
 For local Java execution use DB_URL, DB_PASSWORD, PORT and SNAK_DEMO with java -jar target/snak-1.0.jar. Defaults are localhost PostgreSQL port 55482, user and database snak, app port 18082. The API is documented in [API.md](API.md).
+
+## Photo ordering
+
+Select a product in Caisse, check extras, adjust the quantity and choose Ajouter au panier. All portions in a line have the same options and note. Add the product again for a different combination. Tap Modifier on a cart line to change that line. The live price includes each selected extra per portion.
+
+Carte lets the owner assign one of six bundled illustrative photos per variant. The demo offers cheese (+3 DH), extra sauce (+2 DH) and extra fries (+4 DH) for tacos and burgers. Existing demo groups are upgraded only if they still match the original configuration. Actual ingredients and prices should be reviewed before service.

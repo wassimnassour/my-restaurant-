@@ -177,6 +177,61 @@ class ServiceTest {
   }
 
   @Test
+  void severalExtrasScaleWithQuantityAndStayOnTheirOwnLine() {
+    var d = basket("taco", "taco");
+    var first = (ObjectNode) d.at("/lines/0");
+    first.put("qty", 2);
+    first
+      .putArray("options")
+      .add("Fromage")
+      .add("Extra sauce")
+      .add("Extra frites");
+    var sale = call("pay", quote(d).put("received", 11000));
+    assertEquals(10800, sale.path("total").asInt());
+    assertEquals(3900, sale.at("/lines/0/price").asInt());
+    assertEquals(3000, sale.at("/lines/1/price").asInt());
+    assertEquals(28, balance("cheese"));
+    assertEquals(900, balance("sauce"));
+    assertEquals(1600, balance("fries"));
+    assertEquals(
+      sale.at("/lines/0/options"),
+      view().at("/board/0/lines/0/options")
+    );
+    assertTrue(view().at("/board/0/lines/1/options").isEmpty());
+  }
+
+  @Test
+  void demoMigrationKeepsOwnerEditsAndSkipsProduction() throws Exception {
+    var shop = new Store(db, "patron");
+    var expected = shop.shop.at("/menu/0/groups").deepCopy();
+    for (int index : List.of(0, 1)) {
+      var group = (ObjectNode) shop.shop.at("/menu/" + index + "/groups/0");
+      group.put("max", 1);
+      var choices = (ArrayNode) group.get("choices");
+      choices.remove(2);
+      choices.remove(1);
+    }
+    ((ObjectNode) shop.shop.at("/menu/0")).put("price", 3150);
+    ((ObjectNode) shop.shop.at("/menu/1/groups/0/choices/0")).put("price", 450);
+    shop.saveShop();
+    var migration = new org.springframework.core.io.ClassPathResource(
+      "db/migration/V5__demo_extras.sql"
+    ).getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    assertEquals(0, db.update(migration.replace("${snakDemo}", "false")));
+    String demoSql = migration.replace("${snakDemo}", "true");
+    assertEquals(1, db.update(demoSql));
+    assertEquals(0, db.update(demoSql));
+    var next = new Store(db, "patron").shop;
+    assertEquals(expected, next.at("/menu/0/groups"));
+    assertEquals(3150, next.at("/menu/0/price").asInt());
+    assertEquals(shop.shop.at("/menu/1"), next.at("/menu/1"));
+    assertEquals(
+      shop.shop.path("version").asInt() + 1,
+      next.path("version").asInt()
+    );
+  }
+
+  @Test
   void options() {
     var d = basket("taco", "taco");
     ((ObjectNode) d.at("/lines/0")).putArray("options").add("Fromage");
