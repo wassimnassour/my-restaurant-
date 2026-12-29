@@ -23,13 +23,13 @@ class Sales {
  int sum=0;
  for(var line:d.path("lines")){
  var p=product(s,required(line,"id"));int count=number(line,"qty",1);check(count<=99,"Quantité excessive");
- var l=p.deepCopy().put("qty",count).put("note",str(line,"note"));
+ var l=Catalog.line(s,p,line).put("qty",count).put("note",str(line,"note"));
  lines.add(l);sum=Math.addExact(sum,Math.multiplyExact(count,number(l,"price",0)));
  for(var station:l.path("stations"))work.put(station.asText(),0);}
  q.put("subtotal",sum).put("total",sum).put("discount",0);
- // enrich
+ var inventory=new Inventory(s,true);inventory.sale(q,false);
  var token=UUID.nameUUIDFromBytes(q.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
- if(!pay)return q.put("token",token);
+ if(!pay)return visible(q.put("token",token),s);
  current(token.equals(str(b,"token")));
  var tender=required(b,"tender");int total=q.path("total").asInt();
  check(tender.equals("cash")||tender.equals("card")&&b.path("confirmed").asBoolean(),"Confirmez le paiement carte");
@@ -37,9 +37,10 @@ class Sales {
  check(received>=total,"Espèces insuffisantes");q.put("received",received).put("change",received-total).put("tender",tender);
  var day=LocalDate.now(zone);int num=s.db.queryForObject("select coalesce(max(num),0)+1 from orders where day=?",Integer.class,day);
  q.put("num",num).put("at",Instant.now().toString());
- // post
+ inventory.sale(q,true);
  s.db.update("insert into orders(id,day,num,shift,sale,work) values(?::uuid,?,?,?,?::jsonb,?::jsonb)",id,day,num,s.shift,q.toString(),work.toString());
- s.db.update("update drafts set sold=true where id=?::uuid",id);s.event("pay",id,obj().put("total",total).put("tender",tender));return q;}
+ s.db.update("update drafts set sold=true where id=?::uuid",id);s.event("pay",id,obj().put("total",total).put("tender",tender));return visible(q,s);}
+ static ObjectNode visible(ObjectNode q,Store s){if(!s.owner())q.remove(List.of("cost","use"));return q;}
  static ObjectNode product(Store s,String id){
  for(var p:s.shop.path("menu"))if(str(p,"id").equals(id)&&!p.path("paused").asBoolean())return (ObjectNode)p;
  throw new Failure(409,"Produit indisponible. Modifiez le panier.");}
@@ -56,13 +57,13 @@ class Sales {
  var t=s.one("select json_build_object('sale',sale,'work',work) from orders where id=?::uuid and not exists(select from refunds where id=orders.id) for update",id);current(!t.isEmpty());
  var q=t.path("sale");check(!str(q,"tender").equals("card")||b.path("confirmed").asBoolean(),"Confirmez l’annulation carte");
  var r=obj().put("reason",reason).put("total",q.get("total").asInt()).put("tender",str(q,"tender"));
- // reverse
+ new Inventory(s,true).reverse(q,b,r);
  s.db.update("insert into refunds(id,shift,body) values(?::uuid,?,?::jsonb)",id,s.shift,r.toString());
  s.db.update("update orders set work=work||'{\"cancel\":true}'::jsonb where id=?::uuid and not jsonb_exists(work,'done')",id);s.event("refund",id,r);}
  static void board(Store s,ObjectNode out,String from,String to){
  var board=arr();var history=arr();
  for(var t:s.rows("select json_build_object('sale',sale,'work',work,'refund',r.body,'day',day) from orders o left join refunds r using(id) where (not jsonb_exists(work,'done') and r.id is null) or (? and day between ?::date and ?::date) order by o.created,num",!s.cook(),from,to)){
- var q=(ObjectNode)t.get("sale");var w=t.path("work");if(!s.cook()&&str(t,"day").compareTo(from)>=0&&str(t,"day").compareTo(to)<=0)history.add(t);
+ var q=(ObjectNode)t.get("sale");var w=t.path("work");if(!s.cook()&&str(t,"day").compareTo(from)>=0&&str(t,"day").compareTo(to)<=0){visible(q,s);history.add(t);};
  if(w.has("done")||!t.path("refund").isNull())continue;
  var item=q.deepCopy().retain("id","num","at","channel","table","lines");for(var l:item.path("lines"))((ObjectNode)l).retain("name","qty","note","stations","options","parts");
  item.set("work",w);board.add(item);}

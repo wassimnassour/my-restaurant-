@@ -2,11 +2,10 @@ package shop.snak;
 import static shop.snak.Store.*;
 class Demo {
  static void load(Store s){
- s.shop.set("menu",parse("""
- {"items":[
- {"id":"taco","name":"Tacos poulet","category":"Tacos","price":3000,"stations":["Chaud","Comptoir"]},
- {"id":"burger","name":"Burger classique","category":"Burgers","price":3500,"stations":["Chaud","Comptoir"]},
- {"id":"water","name":"Eau","category":"Boissons","price":500,"stations":["Comptoir"]}
- ]}
- """).get("items"));}
+ try(var in=Demo.class.getResourceAsStream("/demo.json")){
+ var data=mapper.readTree(in);
+ s.shop.set("menu",data.get("menu"));
+ for(var a:data.path("stock"))s.db.update("insert into stock(id,name,unit,kitchen,reserve,cost,low) values(?,?,?,?,?,?,?)",a.get(0).asText(),a.get(1).asText(),a.get(2).asText(),a.get(3).asInt(),a.get(3).asInt(),a.get(4).asInt(),a.get(3).asInt()/5);
+ // members
+ }catch(Exception e){throw new IllegalStateException(e);}}
 }

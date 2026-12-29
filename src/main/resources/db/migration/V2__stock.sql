@@ -1,0 +1,1 @@
+create table stock(id text primary key, name text unique not null, unit text check(unit in ('g','ml','pc')), kitchen numeric(18,3) not null check(kitchen>=0), reserve numeric(18,3) not null check(reserve>=0), cost numeric(30,14) check(cost>=0), low numeric(18,3) not null, last_receipt timestamptz,version int default 0);

@@ -1,0 +1,158 @@
+{
+  "stock": [
+    [
+      "chicken",
+      "Poulet cru",
+      "g",
+      3000,
+      6
+    ],
+    [
+      "wrap",
+      "Tortilla",
+      "pc",
+      20,
+      120
+    ],
+    [
+      "fries",
+      "Frites",
+      "g",
+      2000,
+      2
+    ],
+    [
+      "sauce",
+      "Sauce",
+      "ml",
+      1000,
+      1
+    ],
+    [
+      "paper",
+      "Emballage",
+      "pc",
+      50,
+      50
+    ],
+    [
+      "water",
+      "Bouteille",
+      "pc",
+      12,
+      250
+    ],
+    [
+      "cheese",
+      "Fromage",
+      "pc",
+      30,
+      120
+    ],
+    [
+      "bun",
+      "Pain maison",
+      "pc",
+      0,
+      200
+    ],
+    [
+      "beef",
+      "Bœuf cru",
+      "g",
+      3000,
+      8
+    ],
+    [
+      "flour",
+      "Farine",
+      "g",
+      5000,
+      2
+    ]
+  ],
+  "menu": [
+    {
+      "id": "taco",
+      "name": "Tacos poulet",
+      "category": "Tacos",
+      "price": 3000,
+      "recipe": {
+        "chicken": 150,
+        "wrap": 1,
+        "fries": 80,
+        "sauce": 20,
+        "paper": 1
+      },
+      "stations": [
+        "Chaud",
+        "Comptoir"
+      ],
+      "groups": [
+        {
+          "name": "Suppléments",
+          "min": 0,
+          "max": 1,
+          "choices": [
+            {
+              "name": "Fromage",
+              "price": 300,
+              "recipe": {
+                "cheese": 1
+              },
+              "stations": [
+                "Comptoir"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "burger",
+      "name": "Burger classique",
+      "category": "Burgers",
+      "price": 3500,
+      "recipe": {
+        "bun": 1,
+        "beef": 125,
+        "paper": 1
+      },
+      "stations": [
+        "Chaud",
+        "Comptoir"
+      ],
+      "groups": [
+        {
+          "name": "Suppléments",
+          "min": 0,
+          "max": 1,
+          "choices": [
+            {
+              "name": "Fromage",
+              "price": 300,
+              "recipe": {
+                "cheese": 1
+              },
+              "stations": [
+                "Comptoir"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "name": "Eau",
+      "category": "Boissons",
+      "price": 500,
+      "recipe": {
+        "water": 1
+      },
+      "stations": [
+        "Comptoir"
+      ]
+    }
+  ]
+}
