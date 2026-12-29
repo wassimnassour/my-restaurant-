@@ -30,7 +30,7 @@ For an empty installation start a fresh shell and a separate Compose project. Co
 1. Open two separate browser profiles. Sign in as caisse and chef. Open the drawer with 200 DH. The cook sees Cuisine only.
 2. Tap Tacos poulet and Eau. Choose Associer un membre, search S000 and attach Lina. Encaisser shows 35 DH and 35 points. Choose 50 and validate cash. Check 15 DH change. Print from the receipt. The kitchen slip omits prices.
 3. On Cuisine, start and finish Chaud as chef. As caisse open Cuisine, advance Comptoir twice and tap Remis. Clôture shows 235 DH. Tickets has the receipt and reprint.
-4. Sign in as patron in another profile. Stock shows 2850 g chicken, 19 tortillas, 1920 g fries, 980 ml sauce, 49 wrappers and 11 bottles. Open Mouvements for the linked sale. To enable burgers produce 10 buns with 1000 g flour at 20 DH total using Production.
+4. Sign in as patron in another profile. Stock shows 2850 g chicken, 19 tortillas, 1920 g fries, 980 ml sauce, 49 wrappers and 11 bottles. Open Mouvements for the linked sale. The expanded demo records a starter batch of 10 buns using 1000 g of flour at 20 DH total when those balances are untouched.
 5. Look up S200 for a reward example. Use 200 points on another taco and water to see 25 DH due. Review Rapports and Journal. On Tickets the owner can reverse a whole sale with a reason. Confirm only actual unused ingredients. A completed ticket retains handover history.
 
 ## Operating notes
@@ -70,4 +70,12 @@ For local Java execution use DB_URL, DB_PASSWORD, PORT and SNAK_DEMO with java -
 
 Select a product in Caisse, check extras, adjust the quantity and choose Ajouter au panier. All portions in a line have the same options and note. Add the product again for a different combination. Tap Modifier on a cart line to change that line. The live price includes each selected extra per portion.
 
-Carte lets the owner assign one of six bundled illustrative photos per variant. The demo offers cheese (+3 DH), extra sauce (+2 DH) and extra fries (+4 DH) for tacos and burgers. Existing demo groups are upgraded only if they still match the original configuration. Actual ingredients and prices should be reviewed before service.
+Carte lets the owner assign one of the bundled illustrative photos per variant. The demo offers cheese (+3 DH), extra sauce (+2 DH) and extra fries (+4 DH) for tacos and burgers. Existing demo groups are upgraded only if they still match the original configuration. Actual ingredients and prices should be reviewed before service.
+
+## Expanded demonstration menu
+
+The first demo startup installs four tacos and four burgers (chicken, beef, mixed and crispy). Boissons includes water, sparkling water, eleven sodas and peach iced tea. Each product has a local illustrative image. Generated packaging may differ from real products. Review sizes, stock, unit costs, prices and recipes against your own shop before use.
+
+Choose up to two sauces. The first named selection replaces the default house sauce on tacos. Each sauce uses 20 ml of its own ingredient. Select Sans sauce to remove both sauces and the extra house portion. Choose no cheese, a slice, double cheddar or 30 ml cheese sauce. Drinks can be served cold or at room temperature. The owner can edit free defaults in Carte. Search supports French names, chicken, beef, mix, water and soda.
+
+The versioned demo upgrade in MenuExpansion runs once for stores with the original demo ledger marker, only when demo mode is enabled. It preserves sold tickets and existing stock balances except for the recorded initial bun production on untouched stock. Custom groups and recipes on original products remain intact. Ingredient quantities and pricing assumptions are in menu-expansion.json, demo.json and MenuExpansion.java. A production database never receives demo balances.

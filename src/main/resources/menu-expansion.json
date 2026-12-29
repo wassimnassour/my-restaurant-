@@ -1,0 +1,197 @@
+{
+  "sauces": {
+    "algerienne": "Algérienne",
+    "biggy": "Biggy",
+    "bbq": "Barbecue",
+    "andalouse": "Andalouse",
+    "samourai": "Samouraï",
+    "mayo": "Mayonnaise",
+    "ketchup": "Ketchup",
+    "harissa": "Harissa",
+    "blanche": "Blanche"
+  },
+  "food": [
+    [
+      "taco",
+      "Tacos poulet",
+      3000,
+      {
+        "chicken": 150
+      }
+    ],
+    [
+      "taco_beef",
+      "Tacos bœuf",
+      3500,
+      {
+        "beef": 150
+      }
+    ],
+    [
+      "taco_mix",
+      "Tacos mixte",
+      4000,
+      {
+        "chicken": 75,
+        "beef": 75
+      }
+    ],
+    [
+      "taco_crispy",
+      "Tacos poulet crispy",
+      3500,
+      {
+        "chicken": 150,
+        "breading": 30
+      }
+    ],
+    [
+      "burger_chicken",
+      "Burger poulet",
+      3000,
+      {
+        "chicken": 125
+      }
+    ],
+    [
+      "burger",
+      "Burger bœuf",
+      3500,
+      {
+        "beef": 125
+      }
+    ],
+    [
+      "burger_mix",
+      "Burger mixte",
+      4000,
+      {
+        "chicken": 75,
+        "beef": 75
+      }
+    ],
+    [
+      "burger_crispy",
+      "Burger poulet crispy",
+      3500,
+      {
+        "chicken": 125,
+        "breading": 25
+      }
+    ]
+  ],
+  "drinks": [
+    [
+      "water",
+      "Eau",
+      "water",
+      500,
+      250,
+      "50 cl"
+    ],
+    [
+      "sparkling",
+      "Eau gazeuse",
+      "sparkling",
+      800,
+      400,
+      "50 cl"
+    ],
+    [
+      "coca",
+      "Coca-Cola",
+      "coca",
+      1000,
+      550,
+      "33 cl"
+    ],
+    [
+      "coca_zero",
+      "Coca-Cola Zéro",
+      "coca_zero",
+      1000,
+      550,
+      "33 cl"
+    ],
+    [
+      "pepsi",
+      "Pepsi",
+      "pepsi",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "pepsi_max",
+      "Pepsi Max",
+      "pepsi_max",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "fanta_orange",
+      "Fanta Orange",
+      "fanta_orange",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "fanta_citron",
+      "Fanta Citron",
+      "fanta_citron",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "sprite",
+      "Sprite",
+      "sprite",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "sevenup",
+      "7UP",
+      "sevenup",
+      1000,
+      500,
+      "33 cl"
+    ],
+    [
+      "hawai",
+      "Hawaï Tropical",
+      "hawai",
+      1000,
+      550,
+      "33 cl"
+    ],
+    [
+      "poms",
+      "Pom’s",
+      "poms",
+      1000,
+      550,
+      "33 cl"
+    ],
+    [
+      "schweppes",
+      "Schweppes Citron",
+      "schweppes",
+      1200,
+      600,
+      "33 cl"
+    ],
+    [
+      "peach_tea",
+      "Thé glacé pêche",
+      "tea",
+      1200,
+      600,
+      "33 cl"
+    ]
+  ]
+}

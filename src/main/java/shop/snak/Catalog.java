@@ -26,6 +26,10 @@ class Catalog {
   static ObjectNode line(Store s, JsonNode p, JsonNode line) {
     int price = number(p, "price", 0);
     var l = obj().put("id", str(p, "id")).put("name", required(p, "name"));
+    if (!str(p, "size").isBlank()) l.put(
+      "name",
+      str(p, "name") + " · " + str(p, "size")
+    );
     var recipe = l.putObject("recipe");
     var options = l.putArray("options");
     var parts = l.putArray("parts");
@@ -45,23 +49,45 @@ class Catalog {
       parts.add(str(child, "name"));
       for (var v : child.path("stations")) stations.add(v.asText());
     }
+    boolean requiresSauce = false,
+      hasSauce = false;
     for (var g : p.path("groups")) {
       if (g.path("paused").asBoolean()) continue;
       int count = 0;
+      boolean exclusive = false;
+      if (!line.isMissingNode() && g.has("defaultChoice")) {
+        boolean supplied = false;
+        for (var c : g.path("choices"))
+          if (chosen.contains(str(c, "name"))) supplied = true;
+        if (!supplied) chosen.add(str(g, "defaultChoice"));
+      }
       for (var c : g.path("choices"))
         if (chosen.remove(str(c, "name"))) {
           check(!c.path("paused").asBoolean(), "Option indisponible");
           count++;
+          exclusive |= c.path("exclusive").asBoolean();
+          requiresSauce |= c.path("requiresSauce").asBoolean();
+          if (
+            str(g, "name").equals("Sauces") && !c.path("exclusive").asBoolean()
+          ) hasSauce = true;
           options.add(str(c, "name"));
           price = Math.addExact(price, number(c, "price", 0));
           add(recipe, c.path("recipe"), 1);
           for (var v : c.path("stations")) stations.add(v.asText());
         }
+      check(
+        !exclusive || count == 1,
+        "Sans sauce ne peut pas être combiné avec une autre sauce."
+      );
       if (!line.isMissingNode()) check(
         count >= number(g, "min", 0) && count <= number(g, "max", 0),
         "Vérifiez les choix • " + str(g, "name")
       );
     }
+    check(
+      !requiresSauce || hasSauce,
+      "Choisissez une sauce ou retirez le supplément sauce."
+    );
     check(
       chosen.isEmpty() &&
         !stations.isEmpty() &&
@@ -128,6 +154,19 @@ class Catalog {
             group.path("max").asInt() <= group.path("choices").size(),
           "Limites invalides"
         );
+        if (group.has("defaultChoice")) {
+          boolean validDefault = false;
+          for (var c : group.path("choices"))
+            if (
+              str(c, "name").equals(str(group, "defaultChoice")) &&
+              !c.path("paused").asBoolean() &&
+              number(c, "price", 0) == 0
+            ) validDefault = true;
+          check(
+            validDefault && group.path("max").asInt() > 0,
+            "Choix par défaut invalide • " + str(group, "name")
+          );
+        }
         for (var c : group.path("choices")) {
           check(names.add(required(c, "name")), "Option en double");
           number(c, "price", 0);
