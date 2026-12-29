@@ -1,0 +1,26 @@
+@import "tailwindcss";
+@theme {--color-brand:#b4f443;--color-ink:#19231f}
+@layer base {
+body{@apply bg-[#f4f6f3] text-ink antialiased; font:16px/1.45 system-ui;font-variant-numeric:tabular-nums}
+button,input,select,textarea{@apply min-h-12 rounded-xl border border-gray-200 bg-white px-3 py-2 font-medium max-w-full}
+button{@apply inline-flex justify-center items-center gap-2 font-semibold cursor-pointer hover:border-lime-600 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed}
+input,select,textarea{@apply w-full min-w-0}
+label{@apply block text-sm font-semibold text-gray-600}
+h1{@apply text-3xl tracking-tight font-extrabold}
+h2{@apply text-xl font-bold tracking-tight}
+small{@apply text-sm text-gray-600}
+article{@apply bg-white border border-black/5 rounded-2xl p-4 shadow-xs space-y-3}
+form{@apply space-y-3}
+}
+.primary{@apply bg-brand text-ink border-transparent font-bold}
+.dark{@apply bg-ink text-white border-transparent}
+.row{@apply flex items-center flex-wrap gap-2}
+.between{@apply flex justify-between items-center gap-2}
+.gridcards{@apply grid gap-3;grid-template-columns:repeat(auto-fill,minmax(265px,1fr))}
+.warn{@apply bg-orange-100 text-orange-950 rounded-lg p-2}
+#paper{display:none}
+@media print{
+@page{size:80mm 297mm;margin:3mm}
+#root>*:not(#paper){display:none!important}
+#paper{display:block;width:72mm;background:white;color:black;font:13px monospace;overflow-wrap:anywhere}
+}
