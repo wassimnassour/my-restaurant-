@@ -19,3 +19,9 @@ M4 drawer, reports, journal, Compose and backup scripts implemented. Verified lo
 ## Photo ordering update
 
 Verified 15 Java tests with ./mvnw clean verify, plus npm run lint, npm run build and three Playwright tests on an isolated demo (BROWSER=chrome TEST_URL=http://127.0.0.1:18084 npm test). Chrome checked photo loading, changing optional extras, a separate plain taco, totals, kitchen options and notes. Verified layouts at 1024×768 and 1366×850. Menu photos are generated illustrations of the demo products.
+
+## Expanded menu verification
+
+- 17 Java tests passed with ./mvnw clean verify, including mixed meat, crispy breading, sauce conflicts, separate drink stock, batch idempotency and owner edit preservation.
+- npm run lint and npm run build passed. BROWSER=chrome TEST_URL=http://127.0.0.1:18084 npm test passed all four scenarios against a separate fresh Compose demo. Checked 22 loaded photos, the 94 DH custom basket and the drinks tab.
+- Prices, products, servings, sauce limits, initial stock and photography are editable illustrative assumptions.

@@ -56,12 +56,17 @@ class Service {
   )
   public void seed() {
     lock();
-    if (!demo || !empty()) return;
+    if (!demo) return;
+    if (!empty()) {
+      MenuExpansion.upgrade(new Store(db, "patron"));
+      return;
+    }
     staff("patron", "Demo-patron1", "OWNER");
     staff("caisse", "Demo-caisse1", "CASH");
     staff("chef", "Demo-cuisine1", "COOK");
     var s = new Store(db, "patron");
     Demo.load(s);
+    MenuExpansion.upgrade(s);
     s.saveShop();
   }
 
@@ -175,11 +180,9 @@ class Service {
         "confirmed",
         "version"
       );
-      b
-        .fieldNames()
-        .forEachRemaining(k ->
-          check(allowed.contains(k), "Champ de paiement inattendu")
-        );
+      b.fieldNames().forEachRemaining(k ->
+        check(allowed.contains(k), "Champ de paiement inattendu")
+      );
     }
     if (durable) {
       var prev = s.one(

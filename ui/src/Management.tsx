@@ -1,4 +1,4 @@
-import { photos } from "./MenuGrid";
+import { photoLabels, photos } from "./MenuGrid";
 import { useState } from "react";
 const money = (n) => (n == null ? "Inconnu" : (n / 100).toFixed(2) + " DH");
 function List({ items, set, blank, render }: any) {
@@ -95,24 +95,23 @@ function Editor({ value: v, set, stock, menu, choice = false }: any) {
         <>
           {field("id", "Code unique et stable")}
           {field("category", "Catégorie")}
+          {(v.category === "Boissons" || v.size) &&
+            field("size", "Format (ex. 33 cl)")}
           <fieldset>
             <legend className="text-sm font-bold">Photo du produit</legend>
             <div className="row">
-              {Array.from(photos).map((key, i) => (
+              {Array.from(photos).map((key) => (
                 <button
                   key={key}
                   aria-pressed={(v.photo || v.id) === key}
+                  title={photoLabels[key]}
                   className="overflow-hidden p-0 size-16 aria-pressed:ring-3 aria-pressed:ring-lime-600"
                   onClick={() => set({ ...v, photo: key })}
                 >
                   <img
                     className="object-cover w-full h-full"
                     src={"/food/" + key + ".jpg"}
-                    alt={
-                      ["Tacos", "Burger", "Eau", "Fromage", "Sauce", "Frites"][
-                        i
-                      ]
-                    }
+                    alt={photoLabels[key]}
                   />
                 </button>
               ))}
@@ -202,11 +201,43 @@ function Editor({ value: v, set, stock, menu, choice = false }: any) {
                       />
                     </label>
                   ))}
+                  <label>
+                    Choix par défaut
+                    <select
+                      value={g.defaultChoice || ""}
+                      onChange={(e) =>
+                        update({
+                          ...g,
+                          defaultChoice: e.target.value || undefined,
+                        })
+                      }
+                    >
+                      <option value="">Aucun</option>
+                      {g.choices
+                        .filter((c) => !c.paused && c.price === 0)
+                        .map((c) => (
+                          <option key={c.name}>{c.name}</option>
+                        ))}
+                    </select>
+                  </label>
                   <h2>Options</h2>
                   <List
                     items={g.choices}
                     blank={{ name: "", recipe: {}, price: 0, stations: [] }}
-                    set={(choices) => update({ ...g, choices })}
+                    set={(choices) =>
+                      update({
+                        ...g,
+                        choices,
+                        defaultChoice: choices.some(
+                          (c) =>
+                            c.name === g.defaultChoice &&
+                            !c.paused &&
+                            c.price === 0,
+                        )
+                          ? g.defaultChoice
+                          : undefined,
+                      })
+                    }
                     render={(c, edit) => (
                       <Editor choice value={c} set={edit} stock={stock} />
                     )}

@@ -30,7 +30,10 @@ test("two screens, holds, member payment, recovery and queue", async ({
   expect(before.demo).toBe(true);
   const count = before.board.length;
   for (let name of ["A", "B"]) {
-    await p.getByText("Eau", { exact: true }).first().click();
+    await p
+      .getByRole("button", { name: /Eau 50 cl/ })
+      .first()
+      .click();
     await p.getByRole("button", { name: /Ajouter au panier/ }).click();
     await click("Garder");
     await p.getByLabel("Nom du panier").fill(name);
@@ -50,7 +53,10 @@ test("two screens, holds, member payment, recovery and queue", async ({
   expect((await api()).board.length).toBe(count);
   await p.getByText("Tacos poulet").first().click();
   await p.getByRole("button", { name: /Ajouter au panier/ }).click();
-  await p.getByText("Eau", { exact: true }).first().click();
+  await p
+    .getByRole("button", { name: /Eau 50 cl/ })
+    .first()
+    .click();
   await p.getByRole("button", { name: /Ajouter au panier/ }).click();
   await click("Associer un membre");
   await p.getByPlaceholder("Code ou téléphone").fill("S000");
@@ -110,7 +116,10 @@ test("two screens, holds, member payment, recovery and queue", async ({
       ).status(),
     ).toBe(403);
   for (let i = 0; i < 2; i++) {
-    await p.getByText("Eau", { exact: true }).first().click();
+    await p
+      .getByRole("button", { name: /Eau 50 cl/ })
+      .first()
+      .click();
     await p.getByRole("button", { name: /Ajouter au panier/ }).click();
     await click("Encaisser");
     await click("Exact");
@@ -166,9 +175,9 @@ test("photo checkout, multiple extras, separate configurations and editing", asy
   }
   await taco.click();
   const d = p.getByRole("dialog");
-  await expect(d.getByRole("checkbox")).toHaveCount(3);
+  await expect(d.getByRole("checkbox")).toHaveCount(17);
   for (const name of ["Fromage", "Extra sauce", "Extra frites"])
-    await d.getByRole("checkbox", { name }).check();
+    await d.getByRole("checkbox", { name, exact: true }).check();
   await d.getByRole("button", { name: "Augmenter la quantité" }).click();
   await expect(d.getByText("78,00 DH")).toBeInViewport();
   await expect
@@ -179,12 +188,12 @@ test("photo checkout, multiple extras, separate configurations and editing", asy
           (images) => images.filter((img: any) => img.naturalWidth > 0).length,
         ),
     )
-    .toBe(4);
+    .toBeGreaterThanOrEqual(4);
   await p.screenshot({ path: "test-results/options.png" });
   await d.getByLabel("Note cuisine").fill("Sauce à part");
   await d.getByText("Ajouter au panier").click();
   await taco.click();
-  await expect(d.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(d.getByRole("checkbox", { checked: true })).toHaveCount(2);
   await d.getByText("Ajouter au panier").click();
   await expect(p.getByRole("heading", { name: "108,00 DH" })).toBeVisible();
   await p
@@ -203,7 +212,67 @@ test("photo checkout, multiple extras, separate configurations and editing", asy
   await p.getByText("Valider espèces").click();
   await expect(p.getByText("Bon cuisine")).toBeVisible();
   const q = (await api()).board.at(-1);
-  expect(q.lines[0].options).toEqual(["Fromage", "Extra frites"]);
-  expect(q.lines[1].options).toEqual([]);
+  expect(q.lines[0].options).toEqual([
+    "Sauce maison",
+    "Fromage",
+    "Extra frites",
+  ]);
+  expect(q.lines[1].options).toEqual(["Sauce maison", "Sans fromage"]);
   expect(q.lines[0].note).toBe("Sauce à part");
+});
+
+test("mixed taco, crispy burger, drink temperature and exclusive sauces", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 1366, height: 880 });
+  await p.goto("/");
+  await p.getByLabel("Identifiant").fill("caisse");
+  await p.getByLabel("Mot de passe").fill("Demo-caisse1");
+  await p.getByText("Continuer").click();
+  const button = (name) => p.getByRole("button", { name }).first();
+  const d = p.getByRole("dialog");
+  const choice = (name) => d.getByRole("checkbox", { name, exact: true });
+  const add = () => d.getByText("Ajouter au panier").click();
+  await expect(p.locator('button[aria-haspopup="dialog"]')).toHaveCount(22);
+  await expect
+    .poll(() =>
+      p
+        .locator('button[aria-haspopup="dialog"] img')
+        .evaluateAll(
+          (imgs) => imgs.filter((x: any) => x.naturalWidth > 0).length,
+        ),
+    )
+    .toBe(22);
+  await p.screenshot({ path: "test-results/full-menu.png" });
+  await button(/Tacos mixte/).click();
+  await choice("Algérienne").check();
+  await expect(choice("Sauce maison")).not.toBeChecked();
+  await choice("Biggy").check();
+  await expect(choice("Barbecue")).toBeDisabled();
+  await choice("Sans sauce").check();
+  await expect(choice("Biggy")).not.toBeChecked();
+  await expect(choice("Extra sauce")).toBeDisabled();
+  await choice("Biggy").check();
+  await choice("Barbecue").check();
+  await choice("Sauce fromagère").check();
+  await p.setViewportSize({ width: 1024, height: 768 });
+  await expect(d.getByText("44,00 DH", { exact: true })).toBeInViewport();
+  await p.screenshot({ path: "test-results/full-options.png" });
+  await add();
+  await button(/Burger poulet crispy/).click();
+  await choice("Algérienne").check();
+  await choice("Double cheddar").check();
+  await add();
+  await button(/^Boissons$/).click();
+  await expect(p.locator('button[aria-haspopup="dialog"]')).toHaveCount(14);
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.screenshot({ path: "test-results/drinks.png" });
+  await button(/Coca-Cola Zéro/).click();
+  await choice("Température ambiante").check();
+  await add();
+  await p.getByText("Encaisser").click();
+  await expect(p.getByText("À payer 94,00 DH")).toBeVisible();
+  await expect(
+    p.getByText("Coca-Cola Zéro · 33 cl", { exact: false }).first(),
+  ).toBeVisible();
 });
