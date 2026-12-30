@@ -53,6 +53,9 @@ class Loyalty {
       current(number(b, "version", 0) == s.shop.path("version").asInt());
       for (String k : List.of("rate", "threshold", "minimum", "discount"))
         s.shop.put(k, number(b, k, 1));
+      int percent = b.has("percent") ? number(b, "percent", 0) : 0;
+      check(percent <= 100, "Pourcentage supérieur à 100");
+      s.shop.put("percent", percent);
       s.shop.put("version", number(b, "version", 0) + 1);
       s.saveShop();
       s.event(op, "shop", s.shop.deepCopy().without("menu"));
@@ -120,7 +123,7 @@ class Loyalty {
     check(!m.isEmpty(), "Membre introuvable");
     var rules = s.shop
       .deepCopy()
-      .retain("rate", "minimum", "discount", "threshold");
+      .retain("rate", "minimum", "discount", "threshold", "percent");
     q.set("rules", rules);
     int due = q.path("total").asInt(),
       spend = 0;
@@ -129,7 +132,11 @@ class Loyalty {
       allow(s.owner() || str(m, "code").equals(str(d, "proof")));
       spend = number(rules, "threshold", 1);
       check(old >= spend, "Solde insuffisant");
-      int discount = number(rules, "discount", 1);
+      int percent = rules.path("percent").asInt();
+      int discount = percent > 0
+        ? Math.toIntExact(((long) due * percent + 50) / 100)
+        : number(rules, "discount", 1);
+      check(discount > 0, "Remise inférieure à un centime");
       check(
         due >= number(rules, "minimum", 1) && due >= discount,
         "Montant minimum non atteint"
