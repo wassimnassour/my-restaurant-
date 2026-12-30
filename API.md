@@ -25,3 +25,5 @@ Use a new UUID key for every mutation except setup, login, logout and staff. For
 | cash, close | shift, amount (signed movement or counted total), reason. Close also requires expected from drawer |
 
 Amounts are integer centimes. Stock inputs use base quantities except receiving. Refund and posting references use the original draft UUID. Printing and CSV export operate on authorized snapshots without posting commands.
+
+The rules command accepts an integer percent from 0 through 100. Zero or omission selects the fixed discount in centimes. A positive value replaces that discount with a percentage of the qualifying subtotal, rounded half up to the nearest centime. Send the fixed discount as well to retain it for later use. One redemption costs threshold points and earns points on the net amount paid. Phone matches can earn points without a code. Cashiers must supply the matching card code for redemption.

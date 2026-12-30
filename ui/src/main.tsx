@@ -5,6 +5,7 @@ import { Catalog, Stock } from "./Management";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Search,
   ShoppingBasket,
   ChefHat,
   ReceiptText,
@@ -87,6 +88,93 @@ function Field({
       {label}
       <input {...{ name, type, required }} step="any" defaultValue={value} />
     </label>
+  );
+}
+function RewardEditor({ shop, submit }) {
+  const [percentage, setPercentage] = useState(!!shop.percent);
+  const [threshold, setThreshold] = useState(String(shop.threshold));
+  const [percent, setPercent] = useState(String(shop.percent || 50));
+  return (
+    <article>
+      <h2>Récompense</h2>
+      <button
+        onClick={() => {
+          setPercentage(true);
+          setThreshold("500");
+          setPercent("50");
+        }}
+      >
+        500 pts → 50 %
+      </button>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          submit({
+            version: shop.version,
+            rate: Number(data.get("rate")),
+            threshold: +threshold,
+            minimum: cents(data.get("minimum")),
+            percent: percentage ? +percent : 0,
+            discount: percentage ? shop.discount : cents(data.get("discount")),
+          });
+        }}
+      >
+        <Field
+          name="rate"
+          type="number"
+          label="Points par DH"
+          value={shop.rate}
+        />
+        <label>
+          Seuil en points
+          <input
+            required
+            min="1"
+            type="number"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+          />
+        </label>
+        <label>
+          Type de remise
+          <select
+            value={percentage ? "percent" : "fixed"}
+            onChange={(e) => setPercentage(e.target.value === "percent")}
+          >
+            <option value="fixed">Montant fixe en DH</option>
+            <option value="percent">Pourcentage du panier</option>
+          </select>
+        </label>
+        {percentage ? (
+          <label>
+            Remise (%)
+            <input
+              required
+              type="number"
+              min="1"
+              max="100"
+              value={percent}
+              onChange={(e) => setPercent(e.target.value)}
+            />
+          </label>
+        ) : (
+          <Field
+            name="discount"
+            type="number"
+            label="Remise (DH)"
+            value={shop.discount / 100}
+          />
+        )}
+        <Field
+          name="minimum"
+          type="number"
+          label="Minimum (DH)"
+          value={shop.minimum / 100}
+        />
+        <button className="primary">Enregistrer</button>
+      </form>
+    </article>
   );
 }
 const locale = document.documentElement.lang;
@@ -289,6 +377,21 @@ function App() {
             0,
           )) *
       l.qty;
+  const reward = shop?.percent
+    ? shop.percent + " %"
+    : money(shop?.discount || 0);
+  function findMember(value) {
+    const query = value.trim();
+    return run(async () => {
+      try {
+        const person = await post("lookup", { query });
+        show({ person });
+      } catch (e: any) {
+        if (e.message !== "Membre introuvable" || /^s/i.test(query)) throw e;
+        show({ loyalty: true, phone: query });
+      }
+    });
+  }
   function cash() {
     return (
       <div className="grid lg:grid-cols-[1fr_355px] xl:grid-cols-[1fr_400px] gap-5">
@@ -433,12 +536,41 @@ function App() {
               );
             })}
           </div>
-          <button onClick={() => show({ loyalty: true })}>
-            <Users />
-            {cart.member
-              ? cart.label + (cart.redeem ? " · Récompense" : "")
-              : "Associer un membre"}
-          </button>
+          {cart.member ? (
+            <button onClick={() => show({ loyalty: true })}>
+              <Users />
+              {cart.label + (cart.redeem ? " · −" + reward : "")}
+            </button>
+          ) : (
+            <form
+              key={cart.id}
+              className="flex gap-1 space-y-0"
+              onSubmit={(e) => {
+                e.preventDefault();
+                findMember(new FormData(e.currentTarget).get("query"));
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Associer un membre"
+                title="Carte ou inscription"
+                onClick={() => show({ loyalty: true })}
+              >
+                <Users />
+              </button>
+              <input
+                type="tel"
+                name="query"
+                aria-label="Téléphone fidélité"
+                placeholder="Téléphone fidélité"
+                required
+                autoComplete="off"
+              />
+              <button className="dark" aria-label="Chercher le numéro">
+                <Search />
+              </button>
+            </form>
+          )}
           <div className="between">
             <button
               onClick={() => {
@@ -820,13 +952,13 @@ function App() {
     if (m.loyalty) return members();
     if (m.person) {
       let a = m.person;
-      function link(redeem) {
+      function link(redeem, proof = a.code) {
         save({
           ...cart,
           member: a.id,
-          proof: a.code,
+          proof: redeem ? proof : "",
           redeem,
-          label: a.name || a.code || "Membre",
+          label: (a.name || "Membre") + " · " + a.balance + " pts",
         });
         show(null);
         go("cash");
@@ -858,14 +990,43 @@ function App() {
             <button className="primary" onClick={() => link(false)}>
               Associer au panier
             </button>
-            <button
-              disabled={!a.code || a.balance < shop.threshold}
-              onClick={() => link(true)}
-            >
-              Utiliser {shop.threshold} pts
-            </button>
           </div>
-          {!a.code && <small>Scannez la carte pour utiliser des points.</small>}
+          <article>
+            <b>
+              {shop.threshold} pts → {reward} de remise
+            </b>
+            <p>Dès {money(shop.minimum)} d’achat</p>
+            {a.balance < shop.threshold ? (
+              <p>
+                Encore {shop.threshold - a.balance} pts pour cette récompense
+              </p>
+            ) : (
+              form(
+                (v) =>
+                  run(async () => {
+                    const proof = a.code || v.proof.trim().toUpperCase();
+                    if (!a.code) {
+                      if (!proof.startsWith("S"))
+                        throw Error("Code de la carte requis");
+                      const checked = await post("lookup", { query: proof });
+                      if (checked.id !== a.id) throw Error("Carte différente");
+                    }
+                    link(true, proof);
+                  }),
+                <>
+                  {!a.code && (
+                    <Field
+                      name="proof"
+                      label="Code de la carte pour la remise"
+                    />
+                  )}
+                  <button>
+                    Utiliser {shop.threshold} pts · −{reward}
+                  </button>
+                </>,
+              )
+            )}
+          </article>
           {owner &&
             form(
               (v) => act("adjust", { ...v, id: a.id, delta: +v.delta }),
@@ -906,7 +1067,7 @@ function App() {
           </button>
         )}
         {form(
-          (v) => act("lookup", v, display),
+          (v) => findMember(v.query),
           <>
             <input
               name="query"
@@ -918,12 +1079,16 @@ function App() {
           </>,
         )}
         <article>
-          <h2>Inscription</h2>
+          <h2>
+            {modal?.phone ? "Numéro inconnu · Inscription" : "Inscription"}
+          </h2>
           {form(
             (v) => act("enroll", { ...v, consent: true }, display),
             <>
               <Field name="name" required={false} label="Nom facultatif" />
               <Field
+                key={modal?.phone}
+                value={modal?.phone || ""}
                 name="phone"
                 required={false}
                 label="Téléphone facultatif"
@@ -937,38 +1102,11 @@ function App() {
           )}
         </article>
         {owner && !modal && (
-          <article>
-            <h2>Récompense</h2>
-            {form(
-              (v) =>
-                act("rules", {
-                  version: shop.version,
-                  rate: +v.rate,
-                  threshold: +v.threshold,
-                  discount: cents(v.discount),
-                  minimum: cents(v.minimum),
-                }),
-              <>
-                {["rate", "threshold", "discount", "minimum"].map((k, i) => (
-                  <Field
-                    name={k}
-                    key={k}
-                    type="number"
-                    label={
-                      [
-                        "Points par DH",
-                        "Seuil en points",
-                        "Remise (DH)",
-                        "Minimum (DH)",
-                      ][i]
-                    }
-                    value={shop[k] / (i > 1 ? 100 : 1)}
-                  />
-                ))}
-                <button>Enregistrer</button>
-              </>,
-            )}
-          </article>
+          <RewardEditor
+            key={shop.version}
+            shop={shop}
+            submit={(v) => act("rules", v)}
+          />
         )}
       </div>
     );

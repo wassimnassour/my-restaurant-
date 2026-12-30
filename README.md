@@ -79,3 +79,7 @@ The first demo startup installs four tacos and four burgers (chicken, beef, mixe
 Choose up to two sauces. The first named selection replaces the default house sauce on tacos. Each sauce uses 20 ml of its own ingredient. Select Sans sauce to remove both sauces and the extra house portion. Choose no cheese, a slice, double cheddar or 30 ml cheese sauce. Drinks can be served cold or at room temperature. The owner can edit free defaults in Carte. Search supports French names, chicken, beef, mix, water and soda.
 
 The versioned demo upgrade in MenuExpansion runs once for stores with the original demo ledger marker, only when demo mode is enabled. It preserves sold tickets and existing stock balances except for the recorded initial bun production on untouched stock. Custom groups and recipes on original products remain intact. Ingredient quantities and pricing assumptions are in menu-expansion.json, demo.json and MenuExpansion.java. A production database never receives demo balances.
+
+## Phone lookup and percentage rewards
+
+In Caisse, enter the customer's number in Téléphone fidélité, search and confirm the match. A missing number opens opt-in enrollment. Cashiers need the matching member code to redeem points. Owners can open Fidélité, choose the 500 pts → 50 % preset, review the minimum basket and earn rate, then save. Existing settings remain unchanged until saved.

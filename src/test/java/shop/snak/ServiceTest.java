@@ -39,6 +39,7 @@ class ServiceTest {
       "truncate points,members,stock,events,commands,refunds,orders,drafts,shifts cascade"
     );
     var s = new Store(db, "patron");
+    s.shop.put("threshold", 200).put("discount", 1000).put("minimum", 3000).put("rate", 1).remove("percent");
     Demo.load(s);
     s.saveShop();
     call("open", obj().put("amount", 20000));
@@ -265,6 +266,32 @@ class ServiceTest {
     if (full) for (var e : q.path("use").properties())
       r.set(e.getKey(), e.getValue().get("qty"));
     return b;
+  }
+
+  @Test
+  void phoneAndPercentage() {
+    var member = call("enroll", obj().put("phone", "0612345678").put("consent", true));
+    String id = str(member, "id");
+    var found = service.execute("caisse", "lookup", obj().put("query", "+212 612 345 678"));
+    assertEquals(id, str(found, "id"));
+    assertFalse(found.has("code"));
+    assertTrue(str(found, "phone").endsWith("78"));
+    var rule = obj().put("version", view().at("/shop/version").asInt())
+      .put("rate", 1).put("threshold", 500).put("minimum", 3000)
+      .put("discount", 1000).put("percent", 101);
+    assertThrows(Failure.class, () -> call("rules", rule));
+    rule.remove("key");
+    call("rules", rule.put("percent", 50));
+    call("adjust", obj().put("id", id).put("delta", 499).put("reason", "test"));
+    assertThrows(Failure.class, () -> quote(basket("taco", "water").put("member", id).put("redeem", true)));
+    call("adjust", obj().put("id", id).put("delta", 1).put("reason", "test"));
+    var q = call("pay", quote(basket("taco", "water").put("member", id).put("redeem", true)));
+    assertEquals(1750, q.path("total").asInt());
+    assertEquals(1750, q.path("discount").asInt());
+    assertEquals(500, q.path("spend").asInt());
+    assertEquals(17, points(id));
+    call("refund", refund(q, true));
+    assertEquals(500, points(id));
   }
 
   @Test
